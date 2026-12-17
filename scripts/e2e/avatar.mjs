@@ -1,4 +1,4 @@
-// 프로필 사진 E2E: 앨범에서 고른 사진이 올라가고, 나·피드에 동그라미로 보인다. 지우면 첫 글자로 돌아간다.
+// 프로필 사진 E2E: 앨범에서 고른 사진이 올라가고, 계정 설정에서 동그라미로 보인다. 지우면 첫 글자로 돌아간다.
 // 실행 전: 로컬 Supabase, 웹 서버 8098
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -31,7 +31,7 @@ try {
   await signUp(page, { base: BASE, email: `ava_${stamp}@example.com`, username, displayName: '사진사' });
 
   console.log('== 사진 넣기');
-  await page.goto(`${BASE}/me`);
+  await page.goto(`${BASE}/settings`);
   await page.getByRole('button', { name: '프로필 편집' }).click({ timeout: 30000 });
   await page.getByText('사진 넣기').waitFor({ timeout: 15000 });
   const [chooser] = await Promise.all([
@@ -50,14 +50,14 @@ try {
   console.log('\n== 화면에 보인다');
   await page.getByRole('button', { name: '닫기' }).click().catch(() => {});
   await page.reload();
+  await page.getByRole('button', { name: '프로필 편집' }).click({ timeout: 30000 });
   const img = page.locator('img[src*="/avatars/"]').first();
   await img.waitFor({ timeout: 60000 });
-  check('나 탭에 사진', true);
+  check('설정의 프로필 편집에 사진', true);
   const box = await img.boundingBox();
   check('동그라미가 찌그러지지 않는다', !!box && Math.abs(box.width - box.height) <= 1, JSON.stringify(box));
 
   console.log('\n== 지우면 첫 글자로');
-  await page.getByRole('button', { name: '프로필 편집' }).click();
   await page.getByText('사진 지우기').click();
   await page.getByText('사진 넣기').waitFor({ timeout: 30000 });
   const cleared = sql(`select coalesce(avatar_path, 'null') from profiles where username = '${username}'`);

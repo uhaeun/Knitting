@@ -44,18 +44,20 @@ try {
   await page.getByText('2번째 / 2').waitFor({ timeout: 45000 });
   check('3장 → 2장', true);
 
-  console.log('\n== 게시물 상세에서 내 기록 지우기 (D)');
-  await page.goto(`${BASE}/me`);
-  const cells = page.locator('[role="button"]:has(img)');
-  await cells.first().waitFor({ timeout: 60000 });
-  check('나 탭에 2장', (await cells.count()) === 2, `(${await cells.count()})`);
-  await cells.first().click();
-  await page.getByRole('button', { name: '더 보기' }).click({ timeout: 60000 });
-  await choose('이 사진 지우기');
-  await choose('지우기');
-  await page.waitForURL(/\/me$/, { timeout: 45000 });
-  await page.waitForFunction(() => document.querySelectorAll('[role="button"] img').length === 1, null, { timeout: 45000 }).catch(() => {});
-  check('나 탭에 1장', (await cells.count()) === 1, `(${await cells.count()})`);
+  console.log('\n== 월력에서 같은 날의 두 장 열기');
+  await page.goto(`${BASE}/projects`);
+  const day = page.getByRole('button', { name: /오늘, 기록 2개$/ });
+  await day.waitFor({ timeout: 60000 });
+  check('두 장을 저장하면 오늘 칸에 +1', await day.getByText('+1', { exact: true }).isVisible());
+  await day.click();
+  const records = page.getByRole('button', { name: /바꾼 이름 .+ 기록 열기$/ });
+  check('오늘 기록 두 장 표시', await records.count() === 2);
+  await records.first().click();
+  await page.getByText('2번째 / 2', { exact: true }).waitFor();
+  await page.getByRole('button', { name: '뒤로', exact: true }).click();
+  await records.last().click();
+  await page.getByText('1번째 / 2', { exact: true }).waitFor();
+  check('월력에서 선택한 기록이 열린다', true);
 
   console.log('\n== 목록에도 반영');
   await page.goto(`${BASE}/projects`);

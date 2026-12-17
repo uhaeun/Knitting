@@ -79,7 +79,7 @@ try {
   await page.getByRole('button', { name: '녹화 끝' }).click();
   await page.getByText('3번째 / 3').waitFor({ timeout: 120000 });
   const owner = sql(`select id from auth.users where email = '${email}'`);
-  const [videoPostId, clipMs] = sql(`select id || '|' || duration_ms from posts where owner_id = '${owner}' and media_type = 'video'`).split('|');
+  const clipMs = sql(`select duration_ms from posts where owner_id = '${owner}' and media_type = 'video'`);
 
   console.log('\n== 타임라인 재생');
   const playingLabel = () => [...document.querySelectorAll('video')].some((x) => x.getAttribute('aria-label') === '영상 기록' && x.currentTime > 0.3);
@@ -90,12 +90,6 @@ try {
   });
   check('타임라인 영상 자동 재생 (소리 없음·반복·포스터)', !!tl && tl.playing && tl.muted && tl.loop && tl.poster, JSON.stringify(tl));
   check('타임라인 ▶ 길이 배지', await page.getByText(/^▶ 0:0\d$/).isVisible());
-
-  console.log('\n== 게시물 상세 재생');
-  await page.goto(`${BASE}/post/${videoPostId}`);
-  const detail = await page.waitForFunction(playingLabel, null, { timeout: 15000 }).then(() => true, () => false);
-  check('게시물 상세 영상 재생', detail);
-  await page.goBack();
 
   console.log('\n== 결과: 3분할 (사진·사진·영상) → MP4');
   await page.goto(`${BASE}/projects`);

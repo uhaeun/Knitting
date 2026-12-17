@@ -33,7 +33,7 @@ try {
   check('새로고침해도 사용법이 다시 뜨지 않는다', !(await page.locator('body').innerText()).includes('닛팅 쓰는 법'));
 
   // 탭 선택 표시는 눈으로 확인한다 (스크린샷). 선택자로는 안정적으로 못 집는다
-  await page.goto(`${BASE}/explore`);
+  await page.goto(`${BASE}/projects`);
   await page.waitForTimeout(2000);
   await page.screenshot({ path: `${process.argv[2] ?? (process.env.TMPDIR ?? '/tmp')}/tabs.png` });
 } catch (e) {

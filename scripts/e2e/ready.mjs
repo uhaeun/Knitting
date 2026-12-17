@@ -53,7 +53,7 @@ try {
   check('겹치기 60%를 기기에 기억한다', saved?.state?.ghost === 'high', JSON.stringify(saved?.state));
 
   // 4) 프로필 편집
-  await page.goto(`${BASE}/me`);
+  await page.goto(`${BASE}/settings`);
   await page.getByRole('button', { name: '프로필 편집' }).click({ timeout: 30000 });
   await page.getByPlaceholder('하은').fill('취소할 이름');
   await page.getByPlaceholder('예: 겨울 내내 스웨터 하나 뜨는 중').fill('취소할 소개');

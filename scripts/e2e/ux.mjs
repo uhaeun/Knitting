@@ -31,14 +31,11 @@ try {
   await signUp(page, { base: BASE, email: `ux_${stamp}@example.com`, username: `ux_${stamp}`, displayName: '편의' });
   await page.waitForTimeout(2000);
 
-  // 저장된 세션으로 앱을 새로 열면 목록으로, 이후 피드 탭은 그대로 유지한다.
+  // 저장된 세션으로 앱을 새로 열면 목록으로, 월력만 열린다.
   await page.goto(`${BASE}/`);
   await page.getByText('내 편물', { exact: true }).waitFor();
   check('첫 진입은 편물 목록', new URL(page.url()).pathname === '/projects');
-  await page.getByRole('tab', { name: '피드', exact: true }).click();
-  await page.getByText('아직 볼 게 없어요', { exact: true }).waitFor();
-  check('피드 탭에서 목록으로 다시 튕기지 않는다', new URL(page.url()).pathname === '/');
-  await page.goto(`${BASE}/projects`);
+  check('소셜 탭이 없다', await page.getByRole('tab', { name: /^(피드|탐색)$/ }).count() === 0);
 
   // 빈 계정의 촬영 탭은 생성 창을 연다. 취소 후 다시 열 수 있어야 한다.
   await page.getByRole('button', { name: '촬영', exact: true }).click();
@@ -65,7 +62,7 @@ try {
   check('찍고 나면 목록으로 돌아와 기록이 늘어 있다', (await body()).includes('기록 1개'));
 
   // 4) 장갑 화면에서 한 장 더 찍고 코를 눌러 첫 기록으로
-  await page.getByText('장갑', { exact: true }).click();
+  await page.getByRole('button', { name: '장갑', exact: true }).click();
   await page.getByText('1번째 / 1').waitFor({ timeout: 30000 });
   await page.getByRole('button', { name: '사진 찍기' }).click();
   await shoot(2);
@@ -81,13 +78,7 @@ try {
   await page.getByRole('button', { name: '더 보기' }).click();
   await page.waitForTimeout(600);
   const menu = await body();
-  check('⋯ 메뉴가 앱 안 시트', menu.includes('공개 범위 바꾸기') && menu.includes('편물 삭제') && !menu.includes('번호를 입력'));
-  await page.getByRole('button', { name: '공개 범위 바꾸기' }).click();
-  await page.waitForTimeout(600);
-  await page.getByRole('button', { name: '전체 공개' }).click();
-  await page.waitForTimeout(1500);
-  check('공개 범위를 버튼으로 바꾼다', (await body()).includes('전체 공개'));
-
+  check('개인 기록 메뉴에 공개 옵션이 없다', !menu.includes('공개 범위 바꾸기') && menu.includes('편물 삭제') && !menu.includes('번호를 입력'));
   // 3) 가운데 촬영 버튼: 편물이 둘이면 고르기
   await page.goto(`${BASE}/projects`);
   await page.waitForTimeout(1500);

@@ -51,7 +51,7 @@ export async function listProjects(): Promise<ProjectSummary[]> {
 
 export async function getProject(id: string): Promise<Project | null> {
   const { data, error } = await getSupabase()
-    .from('projects').select('*').eq('id', id).is('deleted_at', null).maybeSingle();
+    .from('projects').select('*').eq('id', id).eq('owner_id', requireUserId()).is('deleted_at', null).maybeSingle();
   if (error) throw new Error(error.message);
   return data ? toLocal(data as RemoteProject) : null;
 }
