@@ -1,4 +1,4 @@
-// 기록 메모 E2E: 편물 화면에서 메모를 쓰고, 게시물 상세와 피드에도 같은 글이 보인다.
+// 기록 메모 E2E: 편물 화면에서 메모를 쓰고, 홈 월력에서 다시 연다.
 // 실행 전: 로컬 Supabase, 웹 서버 8098
 import { chromium } from 'playwright';
 
@@ -39,13 +39,12 @@ try {
   await page.getByText(MEMO).first().waitFor({ timeout: 60000 });
   check('서버에 저장됨', true);
 
-  console.log('\n== 게시물 상세에서 고치기');
-  await page.goto(`${BASE}/me`);
-  await page.locator('[role="button"]:has(img)').first().click({ timeout: 30000 });
-  await page.getByText(MEMO).first().waitFor({ timeout: 30000 });
-  check('게시물 상세에 메모', true);
-  await page.getByRole('button', { name: '더 보기' }).click();
-  await page.getByRole('alert').getByRole('button', { name: '메모 고치기' }).click();
+  console.log('\n== 월력에서 메모 읽고 기록에서 고치기');
+  await page.goto(`${BASE}/projects`);
+  const record = page.getByRole('button', { name: /기록 열기$/ }).filter({ hasText: MEMO });
+  await record.waitFor({ timeout: 30000 });
+  await record.click();
+  await page.getByRole('button', { name: '메모 고치기' }).click();
   await page.getByRole('textbox', { name: '메모', exact: true }).fill('고친 메모');
   await page.getByRole('button', { name: '저장', exact: true }).click();
   await page.getByText('고친 메모').first().waitFor({ timeout: 30000 });

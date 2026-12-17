@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { signOut, validateDisplayName, validateUsername } from '@/features/auth/api';
@@ -9,12 +9,11 @@ import { Button } from '@/shared/ui/Button';
 import { Field } from '@/shared/ui/Field';
 import { color, fontSize, fontWeight, space } from '@/shared/ui/tokens';
 
-/** 가입 직후 프로필이 없을 때. username + 표시 이름 + 공개 여부. */
+/** 가입 직후 프로필이 없을 때. 아이디와 표시 이름. */
 export default function OnboardingScreen() {
   const session = useAuth((s) => s.session);
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [isPrivate, setIsPrivate] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const create = useCreateProfile();
 
@@ -26,7 +25,7 @@ export default function OnboardingScreen() {
     if (!session) return;
     setError(null);
     create.mutate(
-      { id: session.user.id, username: username.toLowerCase(), display_name: displayName, is_private: isPrivate },
+      { id: session.user.id, username: username.toLowerCase(), display_name: displayName, is_private: true },
       { onError: (e) => setError(e instanceof Error ? e.message : String(e)) },
     );
   };
@@ -37,7 +36,7 @@ export default function OnboardingScreen() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.head}>
             <Text style={styles.title}>프로필 만들기</Text>
-            <Text style={styles.subtitle}>다른 사람에게 보이는 이름이에요. 나중에 바꿀 수 있어요.</Text>
+            <Text style={styles.subtitle}>내 기록에 사용할 이름이에요. 나중에 바꿀 수 있어요.</Text>
           </View>
 
           <Field
@@ -58,18 +57,6 @@ export default function OnboardingScreen() {
             maxLength={30}
           />
           {nameError ? <Text style={styles.hint}>{nameError}</Text> : null}
-
-          <View style={styles.row}>
-            <View style={styles.rowText}>
-              <Text style={styles.rowTitle}>비공개 계정</Text>
-              <Text style={styles.hint}>켜면 승인한 사람만 내 편물을 볼 수 있어요</Text>
-            </View>
-            <Switch
-              value={isPrivate}
-              onValueChange={setIsPrivate}
-              trackColor={{ true: color.accent, false: color.border }}
-            />
-          </View>
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Button label={create.isPending ? '만드는 중…' : '시작하기'} large disabled={!canSubmit} onPress={submit} />
@@ -92,8 +79,5 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: fontSize.label, color: color.textMuted, lineHeight: fontSize.label * 1.6 },
   hint: { fontSize: fontSize.caption, color: color.textMuted },
   error: { fontSize: fontSize.caption, color: color.danger },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
-  rowText: { flex: 1, gap: space.xs },
-  rowTitle: { fontSize: fontSize.body, color: color.text },
   signOut: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
 });

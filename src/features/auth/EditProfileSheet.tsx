@@ -17,7 +17,7 @@ const BIO_MAX = 150;
 
 type Props = { visible: boolean; onClose: () => void };
 
-/** 표시 이름·소개 바꾸기. 아이디는 바꾸지 않는다 (다른 사람이 링크로 찾아오는 주소라서) */
+/** 표시 이름·소개 바꾸기. 아이디는 바꾸지 않는다 (계정 식별용) */
 export function EditProfileSheet({ visible, onClose }: Props) {
   // 닫을 때 편집 폼을 해제한다. 다시 열면 최신 프로필로 시작하며 취소한
   // 입력값을 effect로 뒤늦게 덮어쓰는 렌더가 생기지 않는다.
@@ -105,7 +105,7 @@ function EditProfileForm({ onClose }: Pick<Props, 'onClose'>) {
           placeholder="예: 겨울 내내 스웨터 하나 뜨는 중"
           style={styles.bio}
         />
-        <Text style={styles.hint}>아이디 @{profile.username}는 바꿀 수 없어요. 다른 사람이 나를 찾는 주소예요.</Text>
+        <Text style={styles.hint}>아이디 @{profile.username}는 바꿀 수 없어요. 계정 식별에 사용해요.</Text>
         <Button label={update.isPending ? '저장하는 중…' : '저장'} large disabled={!canSave} onPress={save} />
       </View>
     </BottomSheet>

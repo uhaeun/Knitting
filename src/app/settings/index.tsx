@@ -1,13 +1,11 @@
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { signOut } from '@/features/auth/api';
-import { useUpdateProfile } from '@/features/auth/queries';
 import { useAuth } from '@/features/auth/store';
-import { usePendingRequests } from '@/features/social/queries';
 import { ChangePasswordSheet } from '@/features/auth/ChangePasswordSheet';
 import { DeleteAccountSheet } from '@/features/auth/DeleteAccountSheet';
 import { EditProfileSheet } from '@/features/auth/EditProfileSheet';
@@ -16,7 +14,6 @@ import { ReminderSettings } from '@/features/reminder/ReminderSettings';
 import { useTour } from '@/features/onboarding/useTour';
 import { InstallGuide, useInstallGuideEntry } from '@/features/pwa/InstallGuide';
 import { SUPPORT_EMAIL } from '@/features/legal/policy';
-import { showAlert } from '@/shared/lib/dialog';
 import { isNativeApp } from '@/shared/lib/platform';
 import { color, fontSize, fontWeight, size, space } from '@/shared/ui/tokens';
 
@@ -31,8 +28,6 @@ export default function SettingsScreen() {
   const [editOpen, setEditOpen] = useState(false);
   const tour = useTour();
   const { session, profile } = useAuth();
-  const update = useUpdateProfile();
-  const requests = usePendingRequests();
   const buildInfo = Constants.expoConfig?.extra?.buildInfo;
   const builtAt = typeof buildInfo?.builtAt === 'string' ? new Date(buildInfo.builtAt) : null;
   const buildTime = builtAt && !Number.isNaN(builtAt.getTime())
@@ -58,28 +53,6 @@ export default function SettingsScreen() {
             <Link label={`프로필 편집 · ${profile.display_name}`} onPress={() => setEditOpen(true)} />
             <Row label="아이디" value={`@${profile.username}`} />
             <Row label="이메일" value={session?.user.email ?? '–'} />
-            <View style={styles.switchRow}>
-              <View style={styles.switchText}>
-                <Text style={styles.rowLabel}>비공개 계정</Text>
-                <Text style={styles.hint}>승인한 사람만 내 편물을 볼 수 있어요</Text>
-              </View>
-              <Switch
-                value={profile.is_private}
-                disabled={update.isPending}
-                onValueChange={(v) =>
-                  update.mutate({ id: profile.id, patch: { is_private: v } }, {
-                    onError: (e) => showAlert('바꾸지 못했어요', e instanceof Error ? e.message : String(e)),
-                  })
-                }
-                trackColor={{ true: color.accent, false: color.border }}
-              />
-            </View>
-            <Link
-              label="팔로우 요청"
-              badge={requests.data?.length ? String(requests.data.length) : undefined}
-              onPress={() => router.push('/settings/requests')}
-            />
-            <Link label="차단한 사람" onPress={() => router.push('/settings/blocked')} />
             <Link label="휴지통" onPress={() => router.push('/settings/trash')} />
             <Link label="비밀번호 바꾸기" onPress={() => setPasswordOpen(true)} />
             {isNativeApp() ? null : <Link label={installEntry.label} onPress={installEntry.onPress(() => setInstallOpen(true))} />}
@@ -92,10 +65,6 @@ export default function SettingsScreen() {
         </Section>
 
         <Section title="약관과 문의">
-          <Text style={styles.policy}>
-            불쾌한 콘텐츠와 괴롭힘에 무관용입니다. 신고된 게시물은 검토 후 조치하며, 3회 이상 신고되면 자동으로 숨겨집니다.
-            차단한 사람의 게시물은 서로에게 보이지 않습니다.
-          </Text>
           <Link label="이용약관" onPress={() => router.push('/legal/terms')} />
           <Link label="개인정보처리방침" onPress={() => router.push('/legal/privacy')} />
           <Link label={`문의: ${SUPPORT_EMAIL}`} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
@@ -143,11 +112,10 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Link({ label, onPress, badge, danger }: { label: string; onPress: () => void; badge?: string; danger?: boolean }) {
+function Link({ label, onPress, danger }: { label: string; onPress: () => void; danger?: boolean }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.row}>
       <Text style={[styles.rowLabel, danger && styles.danger]}>{label}</Text>
-      {badge ? <Text style={styles.badge}>{badge}</Text> : null}
     </Pressable>
   );
 }
@@ -172,13 +140,9 @@ const styles = StyleSheet.create({
     minHeight: size.tap + 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     gap: space.md, paddingVertical: space.sm,
   },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
-  switchText: { flex: 1, gap: space.xs },
   rowLabel: { fontSize: fontSize.body, color: color.text },
   rowValue: { flex: 1, textAlign: 'right', fontSize: fontSize.caption, color: color.textMuted },
-  hint: { fontSize: fontSize.caption, color: color.textMuted },
   danger: { color: color.danger },
-  badge: { fontSize: fontSize.caption, color: color.accent, fontWeight: fontWeight.semibold },
   policy: {
     fontSize: fontSize.caption, color: color.textMuted, lineHeight: fontSize.caption * 1.7,
     paddingVertical: space.md,

@@ -1,7 +1,6 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Redirect, Stack, useRouter, useSegments } from 'expo-router';
+import { Redirect, Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AuthProvider } from '@/features/auth/AuthProvider';
@@ -41,21 +40,9 @@ export default function RootLayout() {
 /** 세션·프로필 상태에 따라 로그인 → 온보딩 → 앱 순으로 보낸다. */
 function AuthGate() {
   const { ready, session, profile, recovering } = useAuth();
-  const router = useRouter();
   // 경로 조각. expo-router가 만들어 주는 타입은 기기마다(생성 여부에 따라) 달라서 문자열로 다룬다
   const segments = useSegments() as string[];
   const inAuthGroup = segments[0] === '(auth)';
-  const atRoot = segments[0] === '(tabs)' && (segments.length === 1 || segments[1] === 'index');
-  const landed = useRef(false);
-
-  // 세션 복원 뒤 첫 진입에만 목록으로 간다. 렌더 중 전역 값을 바꾸지 않고
-  // 라우터와 동기화한다. 이후 피드 탭 이동과 게시물 직접 링크는 유지한다.
-  useEffect(() => {
-    if (!ready || !session || !profile || recovering || landed.current) return;
-    landed.current = true;
-    if (atRoot) router.replace('/projects');
-  }, [ready, session, profile, recovering, atRoot, router]);
-
   if (!ready) {
     return (
       <View style={styles.splash}>
@@ -100,14 +87,9 @@ function AuthGate() {
       <Stack.Screen name="reset-password" />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="project/[id]" />
-      <Stack.Screen name="post/[id]" />
-      <Stack.Screen name="user/[username]" />
       <Stack.Screen name="legal/[doc]" />
-      <Stack.Screen name="notifications" />
       <Stack.Screen name="settings/index" />
-      <Stack.Screen name="settings/blocked" />
       <Stack.Screen name="settings/trash" />
-      <Stack.Screen name="settings/requests" />
       <Stack.Screen name="capture/[projectId]" options={{ presentation: 'fullScreenModal' }} />
       <Stack.Screen name="result/[projectId]" />
     </Stack>

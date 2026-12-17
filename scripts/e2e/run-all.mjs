@@ -11,8 +11,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const ALL = ['release-features', 'tour', 'install-guide', 'ux', 'ready', 'crud', 'caption', 'avatar', 'album-multi', 'album-videos', 'taken-at', 'reorder', 'trash', 'project-dates', 'explore-popular', 'notifications', 'search', 'likers', 'comments', 'password-reset', 'change-password', 'social-and-password', 'error-report', 'legal', 'delete-account', 'email-confirm', 'share', 'result-ratios', 'video-results', 'video-capture'];
+// The legacy social E2E files remain in Git for reference; the personal app has no social routes.
+const ALL = [ 'tour', 'install-guide', 'ux', 'ready', 'crud', 'caption', 'avatar', 'album-multi', 'album-videos', 'taken-at', 'reorder', 'trash', 'project-dates', 'password-reset', 'change-password', 'error-report', 'legal', 'delete-account', 'email-confirm', 'share', 'result-ratios', 'video-results', 'video-capture'];
 const pick = process.argv.slice(2);
+const unknown = pick.filter((s) => !ALL.includes(s));
+if (unknown.length) {
+  console.error('개인 기록 앱 검사 목록에 없는 항목:', unknown.join(', '));
+  process.exit(2);
+}
 const scripts = pick.length ? ALL.filter((s) => pick.includes(s)) : ALL;
 
 const up = async (url) => {

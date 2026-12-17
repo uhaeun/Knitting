@@ -4,6 +4,7 @@ import { processClip } from '@/features/capture/videoPipeline';
 import { newId } from '@/shared/lib/id';
 import { readAllPages, requireUserId, signPaths } from '@/shared/lib/remote';
 import { getSupabase, PHOTOS_BUCKET, remotePhotoPath, remoteThumbPath, remoteVideoPath } from '@/shared/lib/supabase';
+import type { CalendarRecord } from '@/features/project/calendar';
 import type { Post } from '@/shared/types/models';
 import type { RemotePost } from '@/shared/types/remote';
 
@@ -34,11 +35,34 @@ async function withUrls(rows: RemotePost[]): Promise<Post[]> {
   }));
 }
 
+/** Only the signed thumbnail is needed to draw a date. The month limits are exclusive at the end. */
+export async function listCalendarRecords(start: string, end: string, signal?: AbortSignal): Promise<CalendarRecord[]> {
+  const owner = requireUserId();
+  type Row = Pick<RemotePost, 'id' | 'project_id' | 'taken_at' | 'caption' | 'media_type' | 'thumb_path'> & {
+    projects: { name: string };
+  };
+  const rows = await readAllPages<Row>(async (from, to) => {
+    const query = getSupabase().from('posts')
+      .select('id, project_id, taken_at, caption, media_type, thumb_path, projects!posts_project_id_fkey!inner(name)')
+      .eq('owner_id', owner).is('deleted_at', null).is('projects.deleted_at', null)
+      .gte('taken_at', start).lt('taken_at', end)
+      .order('taken_at', { ascending: false }).order('id', { ascending: false }).range(from, to);
+    const { data, error } = await (signal ? query.abortSignal(signal) : query);
+    return { data: data as unknown as Row[] | null, error };
+  });
+  const urls = await signPaths(rows.map(r => r.thumb_path));
+  return rows.map(r => ({
+    id: r.id, projectId: r.project_id, projectName: r.projects.name, takenAt: r.taken_at,
+    caption: r.caption, thumb: urls.get(r.thumb_path) ?? null, mediaType: r.media_type,
+  }));
+}
+
 /** 1000장이 넘는 편물도 끝까지 읽는다 (PostgREST 행 제한) */
 export async function listPosts(projectId: string): Promise<Post[]> {
+  const owner = requireUserId();
   const rows = await readAllPages<RemotePost>((from, to) =>
     getSupabase()
-      .from('posts').select('*').eq('project_id', projectId).is('deleted_at', null)
+      .from('posts').select('*').eq('project_id', projectId).eq('owner_id', owner).is('deleted_at', null)
       .order('taken_at', { ascending: true }).order('created_at', { ascending: true }).order('id', { ascending: true })
       .range(from, to),
   );
@@ -47,8 +71,9 @@ export async function listPosts(projectId: string): Promise<Post[]> {
 
 /** 고스트 레이어용. 없으면 null = 첫 촬영 */
 export async function latestPost(projectId: string): Promise<Post | null> {
+  const owner = requireUserId();
   const { data, error } = await getSupabase()
-    .from('posts').select('*').eq('project_id', projectId).is('deleted_at', null)
+    .from('posts').select('*').eq('project_id', projectId).eq('owner_id', owner).is('deleted_at', null)
     .order('taken_at', { ascending: false }).order('created_at', { ascending: false }).limit(1);
   if (error) throw new Error(error.message);
   const [post] = await withUrls((data ?? []) as RemotePost[]);
@@ -75,9 +100,7 @@ export async function savePost(input: {
   const owner = requireUserId();
   const { photo, thumb } = await processCapture(input.sourceUri, input.width, input.height);
 
-  const { data: project, error: pe } = await sb
-    .from('projects').select('default_visibility').eq('id', input.projectId).maybeSingle();
-  if (pe) throw new Error(pe.message);
+  await ensureOwnedProject(input.projectId, owner);
 
   const id = newId();
   const photoKey = remotePhotoPath(owner, input.projectId, id);
@@ -105,7 +128,7 @@ export async function savePost(input: {
     width: photo.width,
     height: photo.height,
     taken_at: (input.takenAt ?? new Date()).toISOString(),
-    visibility: (project as { default_visibility: Post['visibility'] } | null)?.default_visibility ?? 'private',
+    visibility: 'private',
     caption: null,
     created_at: now,
     updated_at: now,
@@ -140,9 +163,7 @@ export async function saveVideoPost(input: {
   try {
     const { photo, thumb } = await processCapture(clip.posterUri, 1080, 1080);
 
-    const { data: project, error: pe } = await sb
-      .from('projects').select('default_visibility').eq('id', input.projectId).maybeSingle();
-    if (pe) throw new Error(pe.message);
+    await ensureOwnedProject(input.projectId, owner);
 
     const id = newId();
     const videoKey = remoteVideoPath(owner, input.projectId, id);
@@ -181,7 +202,7 @@ export async function saveVideoPost(input: {
       width: photo.width,
       height: photo.height,
       taken_at: (input.takenAt ?? new Date()).toISOString(),
-      visibility: (project as { default_visibility: Post['visibility'] } | null)?.default_visibility ?? 'private',
+      visibility: 'private',
       caption: null,
       created_at: now,
       updated_at: now,
@@ -232,6 +253,13 @@ export async function deletePost(id: string): Promise<void> {
 
 /** 웹은 로컬 파일이 없다 */
 export const cleanupOrphanFiles = (): number => 0;
+
+async function ensureOwnedProject(id: string, owner: string): Promise<void> {
+  const { data, error } = await getSupabase().from('projects')
+    .select('id').eq('id', id).eq('owner_id', owner).is('deleted_at', null).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error('내 편물을 찾을 수 없어요');
+}
 
 async function upload(key: string, body: Blob | string, contentType: 'image/jpeg' | 'video/mp4' = 'image/jpeg'): Promise<void> {
   const blob = typeof body === 'string' ? await (await fetch(body)).blob() : body;
